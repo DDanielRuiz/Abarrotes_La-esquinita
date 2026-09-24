@@ -8,6 +8,11 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 
+import { supabase } from './supabase'; // o './supabaseClient' según el nombre que le diste
+import './App.css';
+
+
+
 // Si window.storage no existe (fuera de Claude.ai), usamos localStorage como respaldo.
 if (typeof window !== "undefined" && !window.storage) {
   window.storage = {
@@ -345,87 +350,83 @@ function ProductForm({ initial, onSave, onCancel }) {
   );
 }
 
-function Inventory({ data, persist }) {
+// ---------- Inventario ----------
+function Inventory() {
+  // 1. Los estados viven aquí adentro:
+  const [productos, setProductos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
 
-  const saveProduct = (form) => {
-    let next;
-    if (editing) {
-      next = { ...data, products: data.products.map((p) => (p.id === editing.id ? { ...p, ...form } : p)) };
-    } else {
-      next = { ...data, products: [...data.products, { ...form, id: uid() }] };
+  // 2. La consulta a Supabase vive aquí adentro:
+  useEffect(() => {
+    async function cargarProductos() {
+      setCargando(true);
+      const { data, error } = await supabase
+        .from('productos')
+        .select('*, areas(nombre), proveedores(nombre)')
+        .order('Nombre_producto', { ascending: true });
+
+      if (error) {
+        setError(error.message);
+      } else {
+        setProductos(data || []);
+      }
+      setCargando(false);
     }
-    persist(next);
-    setShowForm(false);
-    setEditing(null);
-  };
+    cargarProductos();
+  }, []);
 
-  const removeProduct = (id) => {
-    persist({ ...data, products: data.products.filter((p) => p.id !== id) });
-  };
-
+  // 3. El JSX que dibuja la tabla con "cargando" y "productos":
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div className="cn-display" style={{ fontSize: 20, fontWeight: 600 }}>Inventario</div>
-        <button className="cn-btn cn-btn-amber" onClick={() => { setEditing(null); setShowForm(true); }}>
-          <Plus size={15} /> Nuevo producto
-        </button>
-      </div>
-
-      {showForm && (
-        <ProductForm
-          initial={editing}
-          onSave={saveProduct}
-          onCancel={() => { setShowForm(false); setEditing(null); }}
-        />
-      )}
-
-      <div className="cn-card p-2">
-        {data.products.length === 0 ? (
-          <div style={{ color: "#7C948A", fontSize: 13, padding: "30px 10px", textAlign: "center" }}>
-            No hay productos todavía. Agrega el primero para empezar a llevar tu inventario.
-          </div>
-        ) : (
-          <div className="cn-scroll" style={{ overflowX: "auto" }}>
-            <table className="cn-table">
-              <thead>
-                <tr>
-                  <th>Producto</th><th>Categoría</th><th>Stock</th><th>Mínimo</th>
-                  <th>Costo</th><th>Venta</th><th>Estado</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.products.map((p) => {
-                  const st = stockStatus(p);
-                  return (
-                    <tr key={p.id} className="cn-row">
-                      <td>{p.name}</td>
-                      <td style={{ color: "#A9BDB4" }}>{p.category || "—"}</td>
-                      <td className="cn-mono">{p.stock}</td>
-                      <td className="cn-mono" style={{ color: "#7C948A" }}>{p.minStock}</td>
-                      <td className="cn-mono">{fmt(p.costPrice)}</td>
-                      <td className="cn-mono">{fmt(p.salePrice)}</td>
-                      <td><Badge kind={st.key}>{st.label}</Badge></td>
-                      <td>
-                        <div className="flex gap-1">
-                          <button className="cn-btn cn-btn-ghost" style={{ padding: 6 }} onClick={() => { setEditing(p); setShowForm(true); }}>
-                            <Pencil size={14} />
-                          </button>
-                          <button className="cn-btn cn-btn-danger" style={{ padding: 6 }} onClick={() => removeProduct(p.id)}>
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
+      {cargando ? (
+        <div style={{ color: "#7C948A", padding: 40, textAlign: "center" }}>
+          Cargando inventario de Supabase...
+        </div>
+      ) : error ? (
+        <div style={{ color: "#E2705C", padding: 20 }}>Error: {error}</div>
+      ) : (
+        <div className="cn-card p-2">
+          {productos.length === 0 ? (
+            <div style={{ color: "#7C948A", fontSize: 13, padding: "30px 10px", textAlign: "center"
+            }}>
+              No hay productos registrados en Supabase todavia.
+            </div>
+          ) : (
+            <div className="cn-scroll" style={{ overflowX: "auto" }}>
+              <table className="cn-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Area</th>
+                    <th>Proveedor</th>
+                    <th>Stock</th>
+                    <th>Minimo</th>
+                    <th>Costo</th>
+                    <th>Venta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {productos.map((p) => (
+                    <tr key={p.ID} className="cn-row">
+                      <td style={{ fontWeight: 600 }}>{p.Nombre_producto}</td>
+                      <td style={{ color: "#A9BDB4" }}>{p.areas?.nombre || "Sin área"}</td>
+                      <td style={{ color: "#A9BDB4" }}>{p.proveedores?.nombre || "Sin proveedor"}</td>
+                      <td className="cn-mono">{p.stock_actual}</td>
+                      <td className="cn-mono" style={{ color: "#7C948A" }}>{p.stock_minimo}</td>
+                      <td className="cn-mono">{fmt(p.precio_costo)}</td>
+                      <td className="cn-mono" style={{ color: "#8fbf9f" }}>{fmt(p.precio_venta)}</td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+
+                  ))}
+               </tbody>
+              </table>
+            </div>
+                )}
+        </div>
+      )}
     </div>
   );
 }
