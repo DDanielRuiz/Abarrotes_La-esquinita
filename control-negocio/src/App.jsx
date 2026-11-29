@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   LayoutDashboard, Package, ArrowLeftRight, Trophy, Truck, Plus, Trash2,
   Pencil, AlertTriangle, X, Check, TrendingUp, TrendingDown, Wallet,
-  ShoppingCart, PackageMinus, PackagePlus, ClipboardList, CircleAlert,
+  ShoppingCart, PackageMinus, PackagePlus, ClipboardList, CircleAlert, Play,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -48,28 +49,56 @@ const fmtDate = (iso) =>
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const emptyData = { products: [], transactions: [], orders: [] };
+const demoDaysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+const createDemoData = () => ({
+  isDemo: true,
+  products: [
+    { id: "demo-arroz", name: "Arroz extra 1 kg", category: "Abarrotes", stock: 24, minStock: 8, costPrice: 22, salePrice: 32, supplier: "Distribuidora Central" },
+    { id: "demo-cafe", name: "Café de olla 250 g", category: "Abarrotes", stock: 5, minStock: 8, costPrice: 48, salePrice: 68, supplier: "Café Don Pepe" },
+    { id: "demo-frijol", name: "Frijol negro 1 kg", category: "Granos", stock: 16, minStock: 6, costPrice: 29, salePrice: 42, supplier: "Distribuidora Central" },
+    { id: "demo-aceite", name: "Aceite vegetal 900 ml", category: "Abarrotes", stock: 3, minStock: 8, costPrice: 34, salePrice: 49, supplier: "Abarrotes del Pacífico" },
+    { id: "demo-leche", name: "Leche entera 1 L", category: "Lácteos", stock: 0, minStock: 6, costPrice: 23, salePrice: 32, supplier: "Lácteos La Vaca" },
+    { id: "demo-galletas", name: "Galletas de vainilla", category: "Dulcería", stock: 18, minStock: 5, costPrice: 14, salePrice: 22, supplier: "Dulces del Centro" },
+  ],
+  transactions: [
+    { id: "demo-t1", date: demoDaysAgo(1), type: "venta", productId: "demo-arroz", productName: "Arroz extra 1 kg", quantity: 3, unitPrice: 32, total: 96, note: "" },
+    { id: "demo-t2", date: demoDaysAgo(2), type: "venta", productId: "demo-cafe", productName: "Café de olla 250 g", quantity: 2, unitPrice: 68, total: 136, note: "" },
+    { id: "demo-t3", date: demoDaysAgo(4), type: "gasto", productId: null, productName: "Pago de luz", quantity: null, unitPrice: null, total: 850, note: "Pago de luz" },
+    { id: "demo-t4", date: demoDaysAgo(8), type: "venta", productId: "demo-frijol", productName: "Frijol negro 1 kg", quantity: 4, unitPrice: 42, total: 168, note: "" },
+    { id: "demo-t5", date: demoDaysAgo(13), type: "compra", productId: "demo-aceite", productName: "Aceite vegetal 900 ml", quantity: 12, unitPrice: 34, total: 408, note: "Reposición de inventario" },
+    { id: "demo-t6", date: demoDaysAgo(20), type: "venta", productId: "demo-arroz", productName: "Arroz extra 1 kg", quantity: 5, unitPrice: 32, total: 160, note: "" },
+    { id: "demo-t7", date: demoDaysAgo(37), type: "venta", productId: "demo-galletas", productName: "Galletas de vainilla", quantity: 6, unitPrice: 22, total: 132, note: "" },
+    { id: "demo-t8", date: demoDaysAgo(48), type: "gasto", productId: null, productName: "Flete de mercancía", quantity: null, unitPrice: null, total: 450, note: "Flete de mercancía" },
+    { id: "demo-t9", date: demoDaysAgo(72), type: "venta", productId: "demo-frijol", productName: "Frijol negro 1 kg", quantity: 3, unitPrice: 42, total: 126, note: "" },
+  ],
+  orders: [
+    { id: "demo-order1", date: demoDaysAgo(1), productId: "demo-leche", productName: "Leche entera 1 L", supplier: "Lácteos La Vaca", quantity: 12, status: "pendiente" },
+    { id: "demo-order2", date: demoDaysAgo(3), productId: "demo-aceite", productName: "Aceite vegetal 900 ml", supplier: "Abarrotes del Pacífico", quantity: 10, status: "pendiente" },
+    { id: "demo-order3", date: demoDaysAgo(11), productId: "demo-cafe", productName: "Café de olla 250 g", supplier: "Café Don Pepe", quantity: 12, status: "recibido" },
+  ],
+});
 
 const CSS = `
-  .cn-root { font-family: 'Inter', ui-sans-serif, system-ui; background:#132420; color:#F2EFE7; min-height:100%; }
+  .cn-root { font-family: 'Inter', ui-sans-serif, system-ui; background:#070b16; color:#EAF2FF; min-height:100%; }
   .cn-display { font-family: 'Fraunces', Georgia, serif; }
   .cn-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
-  .cn-card { background:#1B332C; border:1px solid rgba(255,255,255,0.07); border-radius:14px; }
-  .cn-card-raised { background:#20392F; border:1px solid rgba(255,255,255,0.09); border-radius:14px; }
+  .cn-card { background:#0D162A; border:1px solid rgba(111,150,211,0.2); border-radius:14px; }
+  .cn-card-raised { background:#121F39; border:1px solid rgba(111,150,211,0.24); border-radius:14px; }
   .cn-input {
-    background:#132420; border:1px solid rgba(255,255,255,0.14); color:#F2EFE7;
+    background:#070b16; border:1px solid rgba(111,150,211,0.3); color:#EAF2FF;
     border-radius:8px; padding:8px 10px; font-size:14px; width:100%; outline:none;
   }
-  .cn-input:focus { border-color:#E3A542; }
+  .cn-input:focus { border-color:#4DE3FF; }
   .cn-input::placeholder { color:#7C948A; }
   .cn-label { color:#A9BDB4; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px; display:block; }
   .cn-btn { border-radius:8px; padding:8px 14px; font-size:14px; font-weight:600; cursor:pointer; border:none; transition:filter .15s; display:inline-flex; align-items:center; gap:6px; }
   .cn-btn:hover { filter:brightness(1.1); }
-  .cn-btn-amber { background:#E3A542; color:#132420; }
+  .cn-btn-amber { background:#4DE3FF; color:#07101D; }
   .cn-btn-outline { background:transparent; color:#F2EFE7; border:1px solid rgba(255,255,255,0.22); }
   .cn-btn-ghost { background:transparent; color:#A9BDB4; }
   .cn-btn-danger { background:rgba(226,112,92,0.15); color:#E2705C; }
   .cn-tab { padding:9px 14px; border-radius:9px; font-size:13.5px; font-weight:600; display:flex; align-items:center; gap:7px; cursor:pointer; color:#A9BDB4; white-space:nowrap; }
-  .cn-tab-active { background:#E3A542; color:#132420; }
+  .cn-tab-active { background:#4DE3FF; color:#07101D; }
   .cn-badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; text-transform:uppercase; letter-spacing:0.03em; }
   .cn-badge-ok { background:rgba(143,191,159,0.18); color:#8FBF9F; }
   .cn-badge-bajo { background:rgba(227,165,66,0.18); color:#E3A542; }
@@ -115,7 +144,17 @@ function useStore() {
     (async () => {
       try {
         const res = await window.storage.get(STORE_KEY, false);
-        if (res && res.value) setData(JSON.parse(res.value));
+        if (res && res.value) {
+          const storedData = JSON.parse(res.value);
+          if (storedData.isDemo) {
+            setData(emptyData);
+            await window.storage.set(STORE_KEY, JSON.stringify(emptyData), false);
+          } else {
+            setData(storedData);
+          }
+        } else {
+          setData(emptyData);
+        }
       } catch {
         // no data yet
       } finally {
@@ -305,80 +344,300 @@ function Dashboard({ data }) {
 }
 
 // ---------- Inventario ----------
-function ProductForm({ initial, onSave, onCancel }) {
-  const [form, setForm] = useState(
-    initial || { name: "", category: "", stock: 0, minStock: 3, costPrice: 0, salePrice: 0, supplier: "" }
-  );
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+function ProductForm({ initial, areas, proveedores, areaForeignKey, proveedorForeignKey, areaIdColumn, proveedorIdColumn, onSave, onCancel, saving, error }) {
+  const [validationError, setValidationError] = useState(null);
+  const [form, setForm] = useState({
+    areaId: initial[areaForeignKey] ?? "",
+    proveedorId: initial[proveedorForeignKey] ?? "",
+    stock: initial.stock_actual ?? 0,
+    minStock: initial.stock_minimo ?? 0,
+    costPrice: initial.precio_costo ?? 0,
+    salePrice: initial.precio_venta ?? 0,
+  });
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
-  return (
-    <div className="cn-card-raised p-4 mb-4">
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
-        <Field label="Nombre del producto">
-          <input className="cn-input" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Ej. Playera talla M" />
-        </Field>
-        <Field label="Categoría">
-          <input className="cn-input" value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="Ej. Ropa" />
-        </Field>
-        <Field label="Proveedor">
-          <input className="cn-input" value={form.supplier} onChange={(e) => set("supplier", e.target.value)} placeholder="Ej. Distribuidora XYZ" />
-        </Field>
-        <Field label="Stock actual">
-          <input type="number" className="cn-input" value={form.stock} onChange={(e) => set("stock", Number(e.target.value))} />
-        </Field>
-        <Field label="Stock mínimo (alerta)">
-          <input type="number" className="cn-input" value={form.minStock} onChange={(e) => set("minStock", Number(e.target.value))} />
-        </Field>
-        <div />
-        <Field label="Costo de compra">
-          <input type="number" className="cn-input" value={form.costPrice} onChange={(e) => set("costPrice", Number(e.target.value))} />
-        </Field>
-        <Field label="Precio de venta">
-          <input type="number" className="cn-input" value={form.salePrice} onChange={(e) => set("salePrice", Number(e.target.value))} />
-        </Field>
-      </div>
-      <div className="flex gap-2 mt-4">
-        <button
-          className="cn-btn cn-btn-amber"
-          onClick={() => form.name.trim() && onSave(form)}
-        >
-          <Check size={15} /> Guardar producto
-        </button>
-        <button className="cn-btn cn-btn-ghost" onClick={onCancel}>Cancelar</button>
-      </div>
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape" && !saving) onCancel();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onCancel, saving]);
+
+  const stockValue = Number(form.stock) || 0;
+  const minimumValue = Number(form.minStock) || 0;
+  const stockStatusLabel = stockValue <= 0
+    ? "Agotado"
+    : stockValue <= minimumValue
+      ? "Stock bajo"
+      : "Stock suficiente";
+  const stockStatusColor = stockValue <= 0
+    ? "#ff829e"
+    : stockValue <= minimumValue
+      ? "#ffc86b"
+      : "#8fbf9f";
+  const unitProfit = (Number(form.salePrice) || 0) - (Number(form.costPrice) || 0);
+
+  const handleSave = () => {
+    const values = [form.stock, form.minStock, form.costPrice, form.salePrice].map(Number);
+    if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+      setValidationError("Ingresa cantidades y precios válidos, iguales o mayores que cero.");
+      return;
+    }
+    if (!Number.isInteger(values[0]) || !Number.isInteger(values[1])) {
+      setValidationError("El stock actual y el mínimo deben ser números enteros.");
+      return;
+    }
+    setValidationError(null);
+    onSave({
+      [areaForeignKey]: form.areaId || null,
+      [proveedorForeignKey]: form.proveedorId || null,
+      stock_actual: values[0],
+      stock_minimo: values[1],
+      precio_costo: values[2],
+      precio_venta: values[3],
+    });
+  };
+
+  return createPortal((
+    <div className="cn-edit-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !saving) onCancel();
+    }}>
+      <section className="cn-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="cn-edit-title">
+        <header className="cn-edit-header">
+          <div className="cn-edit-product-icon"><Package size={22} /></div>
+          <div className="cn-edit-heading">
+            <span className="cn-edit-eyebrow">INVENTARIO · EDITAR PRODUCTO</span>
+            <h2 id="cn-edit-title">{initial.Nombre_producto}</h2>
+            <p>Actualiza sus datos para mantener tu inventario al día.</p>
+          </div>
+          <button
+            type="button"
+            className="cn-edit-close"
+            aria-label="Cerrar edición"
+            disabled={saving}
+            onClick={onCancel}
+          >
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="cn-edit-content">
+          <section className="cn-edit-section">
+            <div className="cn-edit-section-title">
+              <span className="cn-edit-section-icon"><Truck size={15} /></span>
+              <div>
+                <h3>Organización</h3>
+                <p>Área y proveedor asignados al producto</p>
+              </div>
+            </div>
+            <div className="cn-edit-fields cn-edit-fields-two">
+              <Field label="Área">
+                <select className="cn-input" value={form.areaId} onChange={(e) => set("areaId", e.target.value)}>
+                  <option value="">Sin área</option>
+                  {areas.map((area) => (
+                    <option key={area[areaIdColumn]} value={area[areaIdColumn]}>{area.nombre}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Proveedor">
+                <select className="cn-input" value={form.proveedorId} onChange={(e) => set("proveedorId", e.target.value)}>
+                  <option value="">Sin proveedor</option>
+                  {proveedores.map((proveedor) => (
+                    <option key={proveedor[proveedorIdColumn]} value={proveedor[proveedorIdColumn]}>{proveedor.nombre}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </section>
+
+          <section className="cn-edit-section">
+            <div className="cn-edit-section-title">
+              <span className="cn-edit-section-icon"><Package size={15} /></span>
+              <div>
+                <h3>Existencias</h3>
+                <p>Define cuántas unidades hay y cuándo recibir una alerta</p>
+              </div>
+              <span className="cn-edit-stock-status" style={{ color: stockStatusColor, borderColor: `${stockStatusColor}40` }}>
+                <span style={{ background: stockStatusColor }} />{stockStatusLabel}
+              </span>
+            </div>
+            <div className="cn-edit-fields cn-edit-fields-two">
+              <Field label="Stock actual">
+                <div className="cn-edit-number">
+                  <input type="number" min="0" step="1" className="cn-input" value={form.stock} onChange={(e) => set("stock", e.target.value)} />
+                  <span>unidades</span>
+                </div>
+              </Field>
+              <Field label="Stock mínimo">
+                <div className="cn-edit-number">
+                  <input type="number" min="0" step="1" className="cn-input" value={form.minStock} onChange={(e) => set("minStock", e.target.value)} />
+                  <span>unidades</span>
+                </div>
+              </Field>
+            </div>
+          </section>
+
+          <section className="cn-edit-section">
+            <div className="cn-edit-section-title">
+              <span className="cn-edit-section-icon"><Wallet size={15} /></span>
+              <div>
+                <h3>Precios</h3>
+                <p>Controla el costo y el precio al público</p>
+              </div>
+            </div>
+            <div className="cn-edit-fields cn-edit-fields-two">
+              <Field label="Costo de compra">
+                <div className="cn-edit-money">
+                  <span>$</span>
+                  <input type="number" min="0" step="0.01" className="cn-input" value={form.costPrice} onChange={(e) => set("costPrice", e.target.value)} />
+                  <small>MXN</small>
+                </div>
+              </Field>
+              <Field label="Precio de venta">
+                <div className="cn-edit-money cn-edit-money-sale">
+                  <span>$</span>
+                  <input type="number" min="0" step="0.01" className="cn-input" value={form.salePrice} onChange={(e) => set("salePrice", e.target.value)} />
+                  <small>MXN</small>
+                </div>
+              </Field>
+            </div>
+            <div className="cn-edit-profit">
+              <TrendingUp size={15} />
+              <span>Ganancia estimada por unidad</span>
+              <strong>{fmt(unitProfit)}</strong>
+            </div>
+          </section>
+
+          {(validationError || error) && (
+            <div className="cn-edit-error" role="alert">
+              <AlertTriangle size={16} />
+              <span>{validationError || `No se guardaron los cambios: ${error}`}</span>
+            </div>
+          )}
+        </div>
+
+        <footer className="cn-edit-footer">
+          <span>Los cambios se guardan directamente en tu base de datos.</span>
+          <div className="flex gap-2">
+            <button type="button" className="cn-btn cn-btn-ghost" disabled={saving} onClick={onCancel}>Cancelar</button>
+            <button type="button" className="cn-btn cn-btn-amber" disabled={saving} onClick={handleSave}>
+              <Check size={15} /> {saving ? "Guardando..." : "Guardar cambios"}
+            </button>
+          </div>
+        </footer>
+      </section>
     </div>
-  );
+  ), document.body);
+}
+
+function getRelationForeignKey(product, relationName) {
+  const relationToken = relationName === "areas" ? "area" : "proveedor";
+  return Object.keys(product).find((column) => {
+    const normalizedColumn = column.toLowerCase().replace(/[^a-z0-9]/g, "");
+    return normalizedColumn.includes(relationToken)
+      && normalizedColumn.includes("id")
+      && !product[column]?.nombre;
+  });
+}
+
+function getIdColumn(record) {
+  if (!record) return undefined;
+  const columns = Object.keys(record);
+  return columns.find((column) => column.toLowerCase() === "id")
+    || columns.find((column) => /^id[_a-z]/i.test(column))
+    || columns.find((column) => /[_a-z]id$/i.test(column));
 }
 
 // ---------- Inventario ----------
-function Inventory() {
-  // 1. Los estados viven aquí adentro:
+function Inventory({ data }) {
   const [productos, setProductos] = useState([]);
+  const [areas, setAreas] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
-  const [showForm, setShowForm] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [usingLocalData, setUsingLocalData] = useState(false);
   const [editing, setEditing] = useState(null);
-
-  // 2. La consulta a Supabase vive aquí adentro:
-  useEffect(() => {
-    async function cargarProductos() {
-      setCargando(true);
-      const { data, error } = await supabase
-        .from('productos')
-        .select('*, areas(nombre), proveedores(nombre)')
-        .order('Nombre_producto', { ascending: true });
-
-      if (error) {
-        setError(error.message);
-      } else {
-        setProductos(data || []);
-      }
-      setCargando(false);
-    }
-    cargarProductos();
+  const cancelEditing = useCallback(() => {
+    setEditing(null);
+    setSaveError(null);
   }, []);
 
-  // 3. El JSX que dibuja la tabla con "cargando" y "productos":
+  useEffect(() => {
+    if (data.isDemo) {
+      setUsingLocalData(true);
+      setCargando(false);
+      setError(null);
+      setEditing(null);
+      return;
+    }
+
+    if (!supabase) {
+      setUsingLocalData(true);
+      setCargando(false);
+      return;
+    }
+
+    setUsingLocalData(false);
+
+    async function cargarProductos() {
+      setCargando(true);
+      try {
+        const [productosResult, areasResult, proveedoresResult] = await Promise.all([
+          supabase
+            .from("productos")
+            .select("*, areas(*), proveedores(*)")
+            .order("Nombre_producto", { ascending: true }),
+          supabase.from("areas").select("*"),
+          supabase.from("proveedores").select("*"),
+        ]);
+
+        const loadError = productosResult.error || areasResult.error || proveedoresResult.error;
+        if (loadError) {
+          setError(loadError.message);
+        } else {
+          setProductos(productosResult.data || []);
+          setAreas(areasResult.data || []);
+          setProveedores(proveedoresResult.data || []);
+        }
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : "No se pudo cargar el inventario.");
+      } finally {
+        setCargando(false);
+      }
+    }
+    cargarProductos();
+  }, [data.isDemo]);
+
+  async function guardarCambios(updates) {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { data: updatedProduct, error: updateError } = await supabase
+        .from("productos")
+        .update(updates)
+        .eq("ID", editing.ID)
+        .select("*, areas(*), proveedores(*)")
+        .single();
+
+      if (updateError) {
+        setSaveError(updateError.message);
+        return;
+      }
+
+      setProductos((current) => current.map((product) => (
+        product.ID === updatedProduct.ID ? updatedProduct : product
+      )));
+      setEditing(null);
+    } catch (updateError) {
+      setSaveError(updateError instanceof Error ? updateError.message : "No se pudieron guardar los cambios.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div>
       {cargando ? (
@@ -387,7 +646,68 @@ function Inventory() {
         </div>
       ) : error ? (
         <div style={{ color: "#E2705C", padding: 20 }}>Error: {error}</div>
+      ) : data.isDemo || usingLocalData ? (
+        <div className="flex flex-col gap-3">
+          {!data.isDemo && (
+            <div className="cn-demo-notice">
+              <span>Vista local. Configura Supabase para cargar el inventario de tu negocio.</span>
+            </div>
+          )}
+          <div className="cn-card p-2">
+            {data.products.length === 0 ? (
+              <div style={{ color: "#7C948A", fontSize: 13, padding: "30px 10px", textAlign: "center" }}>
+                No hay productos guardados en este navegador.
+              </div>
+            ) : (
+              <div className="cn-scroll" style={{ overflowX: "auto" }}>
+                <table className="cn-table">
+                  <thead>
+                    <tr><th>Nombre</th><th>Categoría</th><th>Proveedor</th><th>Stock</th><th>Mínimo</th><th>Costo</th><th>Venta</th></tr>
+                  </thead>
+                  <tbody>
+                    {data.products.map((p) => (
+                      <tr key={p.id} className="cn-row">
+                        <td style={{ fontWeight: 600 }}>{p.name}</td>
+                        <td style={{ color: "#A9BDB4" }}>{p.category || "Sin categoría"}</td>
+                        <td style={{ color: "#A9BDB4" }}>{p.supplier || "Sin proveedor"}</td>
+                        <td className="cn-mono">{p.stock}</td>
+                        <td className="cn-mono" style={{ color: "#7C948A" }}>{p.minStock}</td>
+                        <td className="cn-mono">{fmt(p.costPrice)}</td>
+                        <td className="cn-mono" style={{ color: "#8fbf9f" }}>{fmt(p.salePrice)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
+        <>
+        {editing && (() => {
+          const areaForeignKey = getRelationForeignKey(editing, "areas");
+          const proveedorForeignKey = getRelationForeignKey(editing, "proveedores");
+          const areaIdColumn = getIdColumn(areas[0] || editing.areas);
+          const proveedorIdColumn = getIdColumn(proveedores[0] || editing.proveedores);
+          if (!areaForeignKey || !proveedorForeignKey || !areaIdColumn || !proveedorIdColumn) {
+            return <div role="alert" style={{ color: "#E2705C", padding: 20 }}>No se pudieron identificar las referencias de área y proveedor en la base de datos.</div>;
+          }
+          return (
+            <ProductForm
+              initial={editing}
+              areas={areas}
+              proveedores={proveedores}
+              areaForeignKey={areaForeignKey}
+              proveedorForeignKey={proveedorForeignKey}
+              areaIdColumn={areaIdColumn}
+              proveedorIdColumn={proveedorIdColumn}
+              onSave={guardarCambios}
+              onCancel={cancelEditing}
+              saving={saving}
+              error={saveError}
+            />
+          );
+        })()}
         <div className="cn-card p-2">
           {productos.length === 0 ? (
             <div style={{ color: "#7C948A", fontSize: 13, padding: "30px 10px", textAlign: "center"
@@ -406,6 +726,7 @@ function Inventory() {
                     <th>Minimo</th>
                     <th>Costo</th>
                     <th>Venta</th>
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -418,6 +739,16 @@ function Inventory() {
                       <td className="cn-mono" style={{ color: "#7C948A" }}>{p.stock_minimo}</td>
                       <td className="cn-mono">{fmt(p.precio_costo)}</td>
                       <td className="cn-mono" style={{ color: "#8fbf9f" }}>{fmt(p.precio_venta)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="cn-btn cn-btn-outline"
+                          aria-label={`Editar ${p.Nombre_producto}`}
+                          onClick={() => { setEditing(p); setSaveError(null); }}
+                        >
+                          <Pencil size={14} /> Editar
+                        </button>
+                      </td>
                     </tr>
 
                   ))}
@@ -426,6 +757,7 @@ function Inventory() {
             </div>
                 )}
         </div>
+        </>
       )}
     </div>
   );
@@ -743,6 +1075,12 @@ function Orders({ data, persist }) {
 export default function App() {
   const { data, persist, loaded } = useStore();
   const [tab, setTab] = useState("dashboard");
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoData, setDemoData] = useState(createDemoData);
+  const visibleData = demoMode ? demoData : data;
+  const persistVisibleData = demoMode
+    ? (next) => setDemoData({ ...next, isDemo: true })
+    : persist;
 
   const tabs = [
     { key: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={15} /> },
@@ -757,35 +1095,62 @@ export default function App() {
       <style>{CSS}</style>
       <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
 
-      <div className="flex items-center gap-3 mb-5">
-        <div className="cn-card-raised" style={{ padding: "8px 10px" }}>
-          <ClipboardList size={20} color="#E3A542" />
+      <header className="cn-header">
+        <div className="cn-brand-mark">
+          <ClipboardList size={20} color="#4DE3FF" />
         </div>
-        <div>
-          <div className="cn-display" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>Control del negocio</div>
-          <div style={{ fontSize: 12.5, color: "#7C948A" }}>Inventario, ventas, gastos y pedidos en un solo lugar</div>
+        <div className="cn-header-copy">
+          <div className="cn-title">Control del negocio</div>
+          <div className="cn-subtitle">Inventario, ventas, gastos y pedidos en un solo lugar</div>
         </div>
+      </header>
+
+      <div className="cn-demo-notice cn-demo-mode-notice" role={demoMode ? "status" : undefined}>
+        <span>
+          {demoMode
+            ? "Modo demostración activo: estos datos son ficticios y no modifican tu base de datos."
+            : "¿Quieres mostrar cómo funciona la app? Prueba con datos ficticios de demostración."}
+        </span>
+        <button
+          type="button"
+          className={`cn-btn ${demoMode ? "cn-btn-outline" : "cn-btn-amber"}`}
+          aria-pressed={demoMode}
+          onClick={() => {
+            if (!demoMode) setDemoData(createDemoData());
+            setDemoMode((enabled) => !enabled);
+          }}
+        >
+          {demoMode ? <><X size={15} /> Salir de demostración</> : <><Play size={15} /> Cargar datos ficticios</>}
+        </button>
       </div>
 
-      <div className="flex gap-2 mb-6 cn-scroll" style={{ overflowX: "auto" }}>
+      <nav className="cn-nav cn-scroll" aria-label="Secciones del negocio">
         {tabs.map((t) => (
-          <div key={t.key} className={`cn-tab ${tab === t.key ? "cn-tab-active" : ""}`} onClick={() => setTab(t.key)}>
+          <button
+            key={t.key}
+            type="button"
+            className={`cn-tab ${tab === t.key ? "cn-tab-active" : ""}`}
+            aria-current={tab === t.key ? "page" : undefined}
+            onClick={() => setTab(t.key)}
+          >
             {t.icon} {t.label}
-          </div>
+          </button>
         ))}
-      </div>
+      </nav>
 
-      {!loaded ? (
-        <div style={{ color: "#7C948A", padding: 40, textAlign: "center" }}>Cargando información del negocio...</div>
-      ) : (
-        <>
-          {tab === "dashboard" && <Dashboard data={data} />}
-          {tab === "inventario" && <Inventory data={data} persist={persist} />}
-          {tab === "movimientos" && <Movements data={data} persist={persist} />}
-          {tab === "ranking" && <Ranking data={data} />}
-          {tab === "pedidos" && <Orders data={data} persist={persist} />}
-        </>
-      )}
+      <main className="cn-view" key={tab}>
+        {!loaded ? (
+          <div style={{ color: "#7C948A", padding: 40, textAlign: "center" }}>Cargando información del negocio...</div>
+        ) : (
+          <>
+            {tab === "dashboard" && <Dashboard data={visibleData} />}
+            {tab === "inventario" && <Inventory data={visibleData} persist={persistVisibleData} />}
+            {tab === "movimientos" && <Movements data={visibleData} persist={persistVisibleData} />}
+            {tab === "ranking" && <Ranking data={visibleData} />}
+            {tab === "pedidos" && <Orders data={visibleData} persist={persistVisibleData} />}
+          </>
+        )}
+      </main>
     </div>
   );
 }
